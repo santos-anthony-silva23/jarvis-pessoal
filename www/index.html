@@ -58,6 +58,17 @@ body[data-state=escutando] .mic{box-shadow:0 0 0 8px rgba(79,216,255,.18),0 0 30
 .caixa input::placeholder{color:#6f8db0}
 .enviar{width:44px;height:44px;border-radius:50%;border:0;background:var(--cy2);color:#fff;cursor:pointer;display:grid;place-items:center;flex:none}
 .enviar svg{width:18px;height:18px}
+.resp{width:min(100%,640px);margin-top:8px;background:rgba(8,20,40,.82);border:1px solid var(--line);border-radius:16px;padding:14px 16px 10px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:respIn .25s ease-out}
+.resp[hidden]{display:none}
+@keyframes respIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.resp p{margin:0 0 10px;font-size:16px;line-height:1.5;color:#e9f6ff;max-height:40vh;overflow:auto}
+.resp p span{opacity:.45;transition:opacity .15s}.resp p span.on{opacity:1}
+.fontes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.fontes:empty{display:none}
+.fontes a{font-size:13px;color:var(--cy);text-decoration:none;border:1px solid var(--line2);border-radius:99px;padding:5px 12px;background:rgba(10,30,60,.5);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fontes a:hover,.fontes a:focus-visible{border-color:var(--cy);outline:none}
+.respAcoes{display:flex;gap:4px;flex-wrap:wrap}
+.respAcoes button{font:500 13px Manrope,sans-serif;color:var(--mut);background:none;border:0;padding:0 10px;min-height:36px;border-radius:8px;cursor:pointer}
+.respAcoes button:hover,.respAcoes button:focus-visible{color:var(--ink);background:rgba(90,200,255,.08);outline:none}
 .dicas{display:flex;gap:8px;overflow-x:auto;width:min(100%,640px);padding:10px 0 4px;scrollbar-width:none}
 .dicas button{flex:none;font-size:13px;color:var(--mut);background:rgba(10,30,60,.5);border:1px solid var(--line);border-radius:99px;padding:0 12px;min-height:36px;cursor:pointer}
 .paineis{display:grid;gap:14px;margin-top:12px}
@@ -163,6 +174,11 @@ body[data-state=processando] .piloto .grande{border-color:var(--or);box-shadow:0
       <div class="estado"><b id="estadoTxt">EM ESPERA</b></div>
     </div>
     <div class="legenda" id="legenda" aria-live="polite"></div>
+    <section class="resp" id="resp" hidden aria-live="polite">
+      <p id="respTxt"></p>
+      <div class="fontes" id="respFontes"></div>
+      <div class="respAcoes"><button type="button" id="respOuvir">Ouvir</button><button type="button" id="respNova">Nova conversa</button><button type="button" id="respFechar">Fechar</button></div>
+    </section>
     <canvas class="onda" id="onda" aria-hidden="true"></canvas>
     <form class="cmd" id="form">
       <button class="mic" id="mic" type="button" aria-label="Falar com o Jarvis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>

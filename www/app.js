@@ -302,7 +302,27 @@ async function vozJarvis(txt) {
   }
   return buf;
 }
-function mostrar(txt) { $('#legenda').innerHTML = txt.split(' ').map(x => `<span>${esc(x)}</span>`).join(' '); $('#falaPiloto').textContent = txt; return [...$('#legenda').children]; }
+// A próxima fala vai para o cartão de resposta (e não para a legenda) quando é a resposta de um pedido.
+let falaNoCartao = false;
+function mostrar(txt) {
+  const alvo = falaNoCartao ? $('#respTxt') : $('#legenda'); falaNoCartao = false;
+  alvo.innerHTML = txt.split(' ').map(x => `<span>${esc(x)}</span>`).join(' '); $('#falaPiloto').textContent = txt; return [...alvo.children];
+}
+/* ---------------- cartão de resposta (texto + fontes + Ouvir / Nova conversa / Fechar) ---------------- */
+const dominio = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+function abrirCartao(fontes) {
+  const lista = (fontes || []).filter(f => /^https?:\/\//i.test(f.url) && dominio(f.url)).slice(0, 4);
+  $('#respFontes').innerHTML = lista.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" title="${esc(f.titulo || '')}">${esc(dominio(f.url))}</a>`).join('');
+  $('#resp').hidden = false; falaNoCartao = true;
+}
+function fecharCartao() { $('#resp').hidden = true; falaNoCartao = false; }
+$('#respOuvir').addEventListener('click', () => { const t = $('#respTxt').textContent.trim(); if (!t) return; falaNoCartao = true; falar(t); });
+$('#respFechar').addEventListener('click', fecharCartao);
+$('#respNova').addEventListener('click', async () => {
+  fecharCartao(); esperandoPergunta = false; $('#legenda').textContent = '';
+  if (TOKEN) { try { await rpc('jarvis_nova_conversa', { p_token: TOKEN }); } catch (e) { } }
+  toast('Nova conversa, senhor.');
+});
 function semVoz(sp) { // sem áudio: acende a legenda no ritmo de leitura
   setState('respondendo'); let i = 0;
   const t = setInterval(() => { if (sp[i]) sp[i].classList.add('on'); JV.target = 1; if (++i > sp.length) { clearInterval(t); setState('espera'); } }, 280);
@@ -351,7 +371,7 @@ async function pesquisarWeb(pergunta) {
   try {
     const r = await funcao('pesquisar', { pergunta });
     const d = await r.json().catch(() => ({}));
-    if (r.ok && d.resposta) return d.resposta;
+    if (r.ok && d.resposta) return { texto: d.resposta, fontes: d.fontes || [] };
     return r.status === 429 ? 'Acabaram as pesquisas de hoje, senhor.' : 'Não consegui pesquisar agora, senhor.';
   } catch (e) { return 'Sem conexão para pesquisar, senhor.'; }
 }
@@ -397,7 +417,7 @@ async function pensarIA(orig) {
     const r = await funcao('pensar', { texto: orig, ...pos });
     const d = await r.json().catch(() => ({}));
     if (d.tipo === 'acao') return executarAcao(d.acao, d.args);
-    if (d.texto) return d.texto;
+    if (d.texto) return { texto: d.texto, fontes: d.fontes || [] };
     if (r.status === 429) return 'Acabou a cota da IA por hoje, senhor.';
     return null;
   } catch (e) { return null; } finally { clearTimeout(espera); }
@@ -459,7 +479,7 @@ const CMDS = [
 async function executar(texto) {
   const orig = String(texto || '').trim(); if (!orig) return;
   const t = norm(orig).replace(/^(ei,?\s*)?jarvis[,.]?\s*/, '');
-  setState('processando'); $('#legenda').textContent = '“' + orig + '”';
+  fecharCartao(); setState('processando'); $('#legenda').textContent = '“' + orig + '”';
   const limpo = orig.replace(/^(ei,?\s*)?jarvis[,.]?\s*/i, '');
   let r;
   try {
@@ -469,7 +489,10 @@ async function executar(texto) {
       r = c ? await c[1](t, limpo) : (await consultarCerebro(limpo)) ?? (await pensarIA(limpo)) ?? 'Não consegui responder agora, senhor. Diga "pesquisa" e a pergunta, ou "anota que" para eu aprender.';
     }
   } catch (e) { r = 'Algo deu errado: ' + e.message; }
-  if (typeof r === 'object') responder(r.texto, r.silencioso); else responder(r);
+  const resp = typeof r === 'object' && r ? r : { texto: String(r ?? '') };
+  if (!resp.texto) return setState('espera');
+  if (!resp.silencioso) abrirCartao(resp.fontes);   // respostas de verdade aparecem no cartão; volume/música só na legenda
+  responder(resp.texto, resp.silencioso);
 }
 $('#form').addEventListener('submit', e => { e.preventDefault(); const i = $('#entrada'); executar(i.value); i.value = ''; i.blur(); });
 $('#dicas').innerHTML = ['Bom dia', 'Quanto falta até casa?', 'Próxima música', 'Aumenta o volume', 'Próximo tema', 'Placar de hoje'].map(t => `<button type="button">${t}</button>`).join('');
@@ -479,6 +502,7 @@ $('#dicas').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') 
 let escutando = false, parcial = '', recWeb = null;
 async function ouvir() {
   if (escutando) { pararDeOuvir(true); return; }
+  fecharCartao();
   if (vsrc) { try { vsrc.stop(); } catch (e) { } }
   if (NATIVO) {
     try {
